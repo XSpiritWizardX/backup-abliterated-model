@@ -1,0 +1,50 @@
+name: Preserve offline reasoning and tool use
+on:
+  push:
+    paths: ['.github/workflows/offline-kit.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pinned downloads and publish offline kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir kit
+          cd kit
+          cp ../offline/{agent.py,README.md} .
+          curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf -O
+          curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -O
+          curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/LICENSE -o QWEN-LICENSE
+          curl -fsSL --retry 3 https://github.com/ggml-org/llama.cpp/releases/download/b12823/llama-b12823-bin-ubuntu-x64.tar.gz -O
+          cat > SHA256SUMS <<'EOF'
+          7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5  Qwen3-4B-Q4_K_M.gguf
+          061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a  Qwen3-1.7B-Q8_0.gguf
+          7f5a7c2ea9fe5b4ec3ef2af1ece4841f7dd9d82d07f8f96e6f0b4ac4ec46e16e  llama-b12823-bin-ubuntu-x64.tar.gz
+          EOF
+          sha256sum -c SHA256SUMS
+          split -b 1500M -d -a 2 Qwen3-4B-Q4_K_M.gguf Qwen3-4B-Q4_K_M.gguf.part
+          sha256sum *.part* README.md agent.py QWEN-LICENSE >> SHA256SUMS
+          gh release create offline-ai-v1 --target "$GITHUB_SHA" --title "Offline AI kit for reasoning and tool use" --notes-file README.md *.part* Qwen3-1.7B-Q8_0.gguf *.tar.gz SHA256SUMS agent.py README.md QWEN-LICENSE
+      - name: Exercise local model tool call
+        working-directory: kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf *.tar.gz
+          server=$(find . -type f -name llama-server -print -quit)
+          "$server" -m Qwen3-1.7B-Q8_0.gguf --jinja -c 4096 --port 8080 > /tmp/server-log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do curl -fsS http://127.0.0.1:8080/health && break; kill -0 "$pid" || { cat /tmp/server-log; exit 1; }; sleep 2; done
+          python3 agent.py "Use the clock to find the current UTC date and tell me the year." > answer.txt 2> trace.txt
+          cat trace.txt answer.txt
+          grep -F 'current_utc returned' trace.txt
+          grep -F "$(date -u +%Y)" answer.txt
