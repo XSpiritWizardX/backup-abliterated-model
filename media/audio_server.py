@@ -58,7 +58,7 @@ def transcribe(file: UploadFile = File(...)):
         if len(data)>25_000_000:
             raise HTTPException(413,"Maximum recording size is 25 MB")
         try:
-            parts, _ = recognizer().transcribe(io.BytesIO(data), language="en", vad_filter=True)
+            parts, _ = recognizer().transcribe(io.BytesIO(data), language="en", vad_filter=False)
             return {"text":" ".join(s.text.strip() for s in parts).strip()}
         except (ValueError, EOFError) as exc:
             raise HTTPException(400,"Unreadable audio") from exc
