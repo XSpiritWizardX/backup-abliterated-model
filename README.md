@@ -1,5 +1,7 @@
 # Local AI backups
 
+[Add speech, personal voices and image descriptions](media/README.md) to the existing Standby Chat interface. The guide also shows how to save a reusable model personality.
+
 [Start Standby Chat with LibreOffice](standby/README.md) for a local browser GUI, six model choices across the releases, optional remote tools, and a Writer/Calc document folder.
 
 For decision support and a working tool-calling example, see the [offline reasoning and agent kit](offline/README.md). It includes a Linux x86-64 CPU runtime.
