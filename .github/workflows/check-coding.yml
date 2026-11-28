@@ -1,0 +1,37 @@
+name: Verify local coding workflow
+on:
+  pull_request:
+    paths: ['control/**', '.github/workflows/check-coding.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MODEL_PORT: 17438
+      ENGINE: docker
+      TEST_IMAGE: python:3.12-alpine
+      CODING_INTEGRATION: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Load archived local model and test environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download offline-ai-v1 -p 'llama-*.tar.gz' -p 'Qwen3-1.7B-Q8_0.gguf' -p SHA256SUMS -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          grep -E '  (llama-.*tar.gz|Qwen3-1.7B-Q8_0.gguf)$' SHA256SUMS | sha256sum -c -
+          tar -xf llama-*.tar.gz
+          docker pull "$TEST_IMAGE"
+      - name: Generate edits, test, commit and push to disposable Git remote
+        run: |
+          server=$(find "$RUNNER_TEMP" -name llama-server -type f -print -quit)
+          "$server" -m "$RUNNER_TEMP/Qwen3-1.7B-Q8_0.gguf" --alias qwen --jinja -c 4096 --port "$MODEL_PORT" > "$RUNNER_TEMP/model.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused "http://127.0.0.1:$MODEL_PORT/health"
+          python control/check_coding.py -v
