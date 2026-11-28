@@ -1,0 +1,57 @@
+name: Build and verify standby chat
+on:
+  push:
+    paths: ['.github/workflows/standby.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise Writer and Calc with LibreOffice
+        working-directory: standby
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc python3-defusedxml
+          export OFFICE_FOLDER="$RUNNER_TEMP/docs" OFFICE_KEY=integration-test-local-key-only
+          /usr/bin/python3 office.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 12 --retry-connrefused -fsS localhost:8765/openapi.json | jq -e '.paths|length==4'
+          POST() { curl -fsS -H "Authorization: Bearer $OFFICE_KEY" -H 'Content-Type: application/json' -d "$2" "localhost:8765/$1"; }
+          POST create_writer '{"name":"sample.odt","text":"Writer smoke test"}'
+          POST create_calc '{"name":"sample.ods","rows":[["Cost",25]]}'
+          POST preview_document '{"name":"sample.ods"}' | grep 25
+          libreoffice --headless --convert-to txt --outdir "$RUNNER_TEMP" "$OFFICE_FOLDER/sample.odt"
+          libreoffice --headless --convert-to csv --outdir "$RUNNER_TEMP" "$OFFICE_FOLDER/sample.ods"
+          grep 'Writer smoke test' "$RUNNER_TEMP/sample.txt"
+          grep 25 "$RUNNER_TEMP/sample.csv"
+      - name: Archive pinned GUI and models
+        working-directory: standby
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          while read -r repo rev file digest; do
+            curl -fsSL --retry 3 "https://huggingface.co/$repo/resolve/$rev/$file" -o "$file"
+            echo "$digest  $file" >> SHA256SUMS
+          done < models.tsv
+          sha256sum -c SHA256SUMS
+          image=ghcr.io/open-webui/open-webui@sha256:57fe5db0318ee9aa5b3ab5302916b453ee2beb56014ebcedfa3410ed767cff43
+          docker pull "$image"
+          docker tag "$image" localhost/standby-openwebui:v0.13.5
+          docker save localhost/standby-openwebui:v0.13.5 | gzip -1 > openwebui-linux-amd64.tar.gz
+          gh release download offline-ai-v1 -p 'llama-*.tar.gz' -D "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP"/llama-*.tar.gz -C "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/models"
+          ln "$PWD/Qwen3-0.6B-Q8_0.gguf" "$RUNNER_TEMP/models/"
+          ENGINE=docker XDG_DATA_HOME="$RUNNER_TEMP/state" bash start.sh "$RUNNER_TEMP/models" "$(find "$RUNNER_TEMP" -name llama-server -type f -print -quit)" > "$RUNNER_TEMP/start.log" 2>&1 &
+          for i in {1..120}; do curl -fsS localhost:3000/health && break; sleep 2; done
+          curl -fsS localhost:3000/health || { cat "$RUNNER_TEMP/start.log"; exit 1; }
+          curl -fsS localhost:8080/v1/models |jq -e '.data|length>0'
+          curl -fsS localhost:3000/ | grep -i 'html' > /dev/null
+          docker stop standby-chat
+          sha256sum openwebui-linux-amd64.tar.gz README.md models.tsv office.py start.sh >> SHA256SUMS
+          gh release create standby-chat-v1 --target "$GITHUB_SHA" --title 'Standby Chat and LibreOffice tools' --notes-file README.md *.gguf *.tar.gz README.md models.tsv office.py start.sh SHA256SUMS
