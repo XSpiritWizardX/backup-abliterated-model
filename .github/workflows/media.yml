@@ -1,0 +1,59 @@
+name: Test and archive voice and vision
+on:
+  push:
+    paths: ['.github/workflows/media.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare offline media kit
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libsndfile1
+          bash media/prepare.sh
+          files=$(git ls-files media)
+          tar -cf standby-media.tar $files media/*.tar.bz2 media/lexicon-en-us.txt media/*.onnx media/whisper media/SmolVLM media/wheels
+          split -d -a 2 -b 900M standby-media.tar standby-media.tar.part
+          sha256sum standby-media.tar standby-media.tar.part* > SHA256SUMS
+      - name: Speak, transcribe and synthesize with a reference
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/state"
+          folder="$XDG_DATA_HOME/standby-ai/voice"
+          mkdir -p "$folder"
+          bash media/speech.sh > "$RUNNER_TEMP/speech.log" 2>&1 &
+          pid=$!
+          trap 'cat "$RUNNER_TEMP/speech.log"; kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..100}; do curl -fsS localhost:8766/v1/audio/voices && break; kill -0 "$pid"; sleep 2; done
+          speech() { curl -fsS localhost:8766/v1/audio/speech -H 'Content-Type: application/json' -d "$1" -o "$2"; }
+          speech '{"voice":"alloy","input":"The green apple is on the kitchen table. Today we will talk about a green apple.","response_format":"wav"}' "$folder/reference.wav"
+          echo 'The green apple is on the kitchen table. Today we will talk about a green apple.' > "$folder/transcript.txt"
+          curl -fsS localhost:8766/v1/audio/transcriptions -F "file=@$folder/reference.wav" | tee /tmp/transcript | grep -i apple
+          speech '{"voice":"personal","input":"Welcome to the studio. We have a new project today."}' /tmp/clone.mp3
+          ffmpeg -v error -i /tmp/clone.mp3 -f null -
+      - name: Caption an image using the bundled runtime
+        run: |
+          gh release download offline-ai-v1 -p 'llama-*.tar.gz' -D "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP"/llama-*.tar.gz -C "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/modeldir"
+          cp -al media/SmolVLM "$RUNNER_TEMP/modeldir/"
+          server=$(find "$RUNNER_TEMP" -type f -name llama-server -print -quit)
+          "$server" --models-dir "$RUNNER_TEMP/modeldir" --models-max 1 --jinja -c 4096 --port 17435 >/tmp/vision.log 2>&1 &
+          pid=$!
+          trap 'tail -60 /tmp/vision.log; kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-connrefused localhost:17435/v1/models > /tmp/models
+          model=$(jq -er '.data[0].id' /tmp/models)
+          ffmpeg -v error -f lavfi -i color=c=red:s=224x224 -frames:v 1 -threads 1 /tmp/red.png
+          jq -n --arg model "$model" --arg img "data:image/png;base64,$(base64 -w0 /tmp/red.png)" '{model:$model,temperature:0,max_tokens:40,messages:[{role:"user",content:[{type:"image_url",image_url:{url:$img}},{type:"text",text:"What color fills this picture?"}]}]}' > /tmp/question
+          curl --fail-with-body -sS localhost:17435/v1/chat/completions -H 'Content-Type: application/json' -d @/tmp/question | tee /tmp/caption | jq -er '.choices[0].message.content' | grep -i red
+      - name: Publish verified media kit
+        run: gh release create media-v1 --target "$GITHUB_SHA" --title 'Standby speech, personal voices and image descriptions' --notes-file media/README.md standby-media.tar.part* SHA256SUMS
