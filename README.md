@@ -1,4 +1,8 @@
-# Huihui Qwen3-4B-Instruct-2507 Abliterated
+# Local AI backups
+
+For decision support and a working tool-calling example, see the [offline reasoning and agent kit](offline/README.md). It includes a Linux x86-64 CPU runtime.
+
+## Huihui Qwen3-4B-Instruct-2507 Abliterated
 
 Q4_K_M GGUF, 2,497,281,312 bytes. [Model card](https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated) · [GGUF by mradermacher](https://huggingface.co/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF) · [Apache 2.0 license](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE).
 
