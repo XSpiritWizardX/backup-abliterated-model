@@ -1,5 +1,7 @@
 # Local AI backups
 
+[Start Standby Chat with LibreOffice](standby/README.md) for a local browser GUI, six model choices across the releases, optional remote tools, and a Writer/Calc document folder.
+
 For decision support and a working tool-calling example, see the [offline reasoning and agent kit](offline/README.md). It includes a Linux x86-64 CPU runtime.
 
 ## Huihui Qwen3-4B-Instruct-2507 Abliterated
