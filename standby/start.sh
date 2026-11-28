@@ -21,6 +21,9 @@ export OFFICE_FOLDER="$state/documents"
 if [[ ! -s "$state/office.key" ]]; then python3 -c 'import secrets; print(secrets.token_hex(32))' > "$state/office.key"; fi
 export OFFICE_KEY="$(cat "$state/office.key")"
 export TOOL_SERVER_CONNECTIONS="$(python3 -c 'import json, os; print(json.dumps([{"type":"openapi","url":"http://127.0.0.1:"+os.environ["OFFICE_PORT"],"key":os.environ["OFFICE_KEY"],"auth_type":"bearer","config":{"enable":True},"info":{"id":"libreoffice","name":"LibreOffice"}}]))')"
+if [[ -z ${LLAMA_ARG_MODELS_PRESET+x} && -s "$state/cpu-profile/profile.ini" ]]; then
+  export LLAMA_ARG_MODELS_PRESET="$state/cpu-profile/profile.ini"
+fi
 python3 office.py &
 office_pid=$!
 "$server" --models-dir "$models" --models-max 1 --jinja --ctx-size 4096 --host 127.0.0.1 --port "$model_port" &
