@@ -1,5 +1,7 @@
 # Local AI backups
 
+[Create a talking avatar](avatar/README.md) from a webcam snapshot or portrait and your recorded voice. The local renderer saves a downloadable MP4.
+
 [Open the orchestration control center](control/README.md) to run local PDF research and vendor quote comparisons with OCR, source evidence, run history and downloadable results.
 
 [Add speech, personal voices and image descriptions](media/README.md) to the existing Standby Chat interface. The guide also shows how to save a reusable model personality.

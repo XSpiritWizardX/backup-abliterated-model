@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Standby Avatar</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#141a22;color:#edf6f6}body{max-width:760px;margin:6vh auto;padding:0 20px}h1{font-size:clamp(32px,6vw,52px);margin-bottom:4px}section{background:#202a35;padding:18px;border-radius:14px;margin:16px 0}h2{margin:0 0 14px;font-size:19px}button,input{font:inherit;margin:5px 8px 5px 0}button{padding:9px 13px;border:0;border-radius:7px;cursor:pointer}#make{background:#8be4ce;color:#12211e;font-weight:700}video,img{display:block;max-width:100%;max-height:240px}a{color:#8be4ce}[hidden]{display:none}
+</style><h1>Standby Avatar</h1><p>Animate your portrait with up to 30 seconds of your voice.</p>
+<section><h2>Portrait</h2><input id="photo" aria-label="Upload a portrait" type="file" accept="image/jpeg,image/png,image/webp"><button id="cam">Open camera</button><video id="view" playsinline muted autoplay hidden></video><button id="snap" hidden>Take photo</button><img id="preview" hidden alt="Selected portrait"></section>
+<section><h2>Voice</h2><input id="sound" aria-label="Upload a recording" type="file" accept="audio/*"><button id="mic">Record voice</button><audio id="listen" controls hidden></audio></section>
+<button id="make">Generate talking avatar</button><p id="msg" role="status"></p><video id="result" playsinline controls hidden></video><a id="save" hidden>Download MP4</a>
+<script>
+const el=id=>document.getElementById(id);
+let portrait,audio,camera,rec,clock;
+function show(id,blob){const node=el(id);if(node.src.startsWith('blob:'))URL.revokeObjectURL(node.src);node.src=URL.createObjectURL(blob);node.hidden=false}
+function message(s){el('msg').textContent=s}
+function stopCamera(){if(camera)camera.getTracks().forEach(t=>t.stop());camera=null;el('view').srcObject=null;el('snap').hidden=el('view').hidden=true}
+el('photo').onchange=e=>{if(e.target.files[0]){stopCamera();portrait=e.target.files[0];show('preview',portrait)}};
+el('sound').onchange=e=>{if(e.target.files[0]){audio=e.target.files[0];show('listen',audio)}};
+el('cam').onclick=async()=>{try{stopCamera();camera=await navigator.mediaDevices.getUserMedia({video:true});el('view').srcObject=camera;el('view').hidden=el('snap').hidden=false}catch(e){message(e.message)}};
+el('snap').onclick=()=>{const v=el('view');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{portrait=b;show('preview',b);stopCamera()},'image/png')};
+el('mic').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return}let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);let parts=[];rec.ondataavailable=e=>parts.push(e.data);rec.onstop=()=>{clearTimeout(clock);audio=new Blob(parts,{type:rec.mimeType});show('listen',audio);stream.getTracks().forEach(t=>t.stop());el('mic').textContent='Record again';message('Recording ready')};rec.start();el('mic').textContent='Stop recording';message('Recording…');clock=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000)}catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());message(e.message)}};
+el('make').onclick=async()=>{if(!portrait||!audio)return message('Choose a portrait and finish a voice recording first.');el('make').disabled=true;message('Rendering locally. CPU rendering may take several minutes.');try{const form=new FormData();form.append('portrait',portrait,'portrait');form.append('audio',audio,'recording');const r=await fetch('/render',{method:'POST',headers:{'X-Avatar-Key':'__TOKEN__'},body:form});if(!r.ok)throw Error((await r.json()).error||r.statusText);show('result',await r.blob());const link=el('save');link.href=el('result').src;link.download='talking-avatar.mp4';link.hidden=false;message('Your avatar is ready.')}catch(e){message(e.message)}finally{el('make').disabled=false}};
+</script></html>
