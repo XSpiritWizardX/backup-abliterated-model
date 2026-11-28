@@ -11,16 +11,19 @@ python3 -c 'import defusedxml'
 engine=${ENGINE:-podman}
 image=localhost/standby-openwebui:v0.13.5
 "$engine" image exists "$image" 2>/dev/null || "$engine" image inspect "$image" >/dev/null 2>&1 || "$engine" load -i openwebui-linux-amd64.tar.gz
-for port in 3000 8080 8765; do
-  python3 -c 'import socket,sys; s=socket.socket(); s.bind(("127.0.0.1",int(sys.argv[1])))' "$port"
+chat_port=${CHAT_PORT:-3000}
+model_port=${MODEL_PORT:-8080}
+export OFFICE_PORT=${OFFICE_PORT:-8765}
+for port in "$chat_port" "$model_port" "$OFFICE_PORT"; do
+  python3 -c 'import socket,sys; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",int(sys.argv[1])))' "$port"
 done
 export OFFICE_FOLDER="$state/documents"
 if [[ ! -s "$state/office.key" ]]; then python3 -c 'import secrets; print(secrets.token_hex(32))' > "$state/office.key"; fi
 export OFFICE_KEY="$(cat "$state/office.key")"
-export TOOL_SERVER_CONNECTIONS="$(python3 -c 'import json, os; print(json.dumps([{"type":"openapi","url":"http://127.0.0.1:8765","key":os.environ["OFFICE_KEY"],"auth_type":"bearer","config":{"enable":True},"info":{"id":"libreoffice","name":"LibreOffice"}}]))')"
+export TOOL_SERVER_CONNECTIONS="$(python3 -c 'import json, os; print(json.dumps([{"type":"openapi","url":"http://127.0.0.1:"+os.environ["OFFICE_PORT"],"key":os.environ["OFFICE_KEY"],"auth_type":"bearer","config":{"enable":True},"info":{"id":"libreoffice","name":"LibreOffice"}}]))')"
 python3 office.py &
 office_pid=$!
-"$server" --models-dir "$models" --models-max 1 --jinja --ctx-size 4096 --host 127.0.0.1 --port 8080 &
+"$server" --models-dir "$models" --models-max 1 --jinja --ctx-size 4096 --host 127.0.0.1 --port "$model_port" &
 model_pid=$!
 cleanup() {
   "$engine" stop --time 3 standby-chat >/dev/null 2>&1 || true
@@ -28,9 +31,9 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-echo "Chat: http://127.0.0.1:3000   Office files: $OFFICE_FOLDER"
+echo "Chat: http://127.0.0.1:$chat_port   Office files: $OFFICE_FOLDER"
 "$engine" run --rm --pull=never --name standby-chat --network host \
-  -e HOST=127.0.0.1 -e PORT=3000 -e OFFLINE_MODE=true -e ENABLE_OLLAMA_API=false \
-  -e OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 -e OPENAI_API_KEY=local \
+  -e HOST=127.0.0.1 -e PORT="$chat_port" -e OFFLINE_MODE=true -e ENABLE_OLLAMA_API=false \
+  -e OPENAI_API_BASE_URL=http://127.0.0.1:"$model_port"/v1 -e OPENAI_API_KEY=local \
   -e ENABLE_VERSION_UPDATE_CHECK=false -e TOOL_SERVER_CONNECTIONS \
   -v "$state/webui:/app/backend/data" "$image"
