@@ -43,3 +43,19 @@ Start a fresh chat and test each connection with a read, such as listing files o
 ## Preserve your setup
 
 With Standby Chat stopped, back up the release folders, models, extracted runtime, and the entire standby-ai state folder to your own drive. State includes private chat history, account settings, and potentially tool credentials, so keep it out of GitHub. Your existing ChatGPT account, subscription, hosted models, and connector authorizations are separate. To keep a personal copy of eligible ChatGPT conversations, use ChatGPT Settings → Data Controls → Export Data and save the export privately. This kit does not automatically import it.
+
+## Measure inference speed on your machine
+
+The bundled runner uses the CPU. To tune it for your installed GGUF models, stop other inference jobs, then run this from the repository with the absolute paths to your models directory and the **llama-bench binary from the same runtime as llama-server**:
+
+    profile="$HOME/.local/share/standby-ai/cpu-profile"
+    python3 standby/tune.py /absolute/path/to/models /absolute/path/to/llama-bench "$profile"
+
+The tuner processes one model at a time. It measures prompt ingestion and token generation at the runtime default and up to two other CPU thread counts. It uses three warm repetitions per configuration by default. It writes measurements.json and a llama.cpp profile.ini only after the entire run succeeds. The score estimates inference time for a 128-token input and 24-token reply; it excludes loading, UI, speech, and vision encoding. The tuner keeps the runtime defaults when timing ranges overlap or the estimated improvement is under 7%. The original quantization and context length are preserved.
+
+The updated launcher picks up the profile automatically from the standby-ai state folder. For the original release launcher or a custom location, use:
+
+    export LLAMA_ARG_MODELS_PRESET="$profile/profile.ini"
+    bash /path/to/standby/start.sh /absolute/path/to/models /absolute/path/to/llama-server
+
+To return to defaults, move profile.ini out of the state folder and unset LLAMA_ARG_MODELS_PRESET. Retune after changing hardware, model files, or runtime. A CPU profile is specific to this machine; a GPU-enabled runtime needs its own measurements.
