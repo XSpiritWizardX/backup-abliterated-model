@@ -1,4 +1,5 @@
 """Local document orchestration for Standby Chat. Python 3.12 + Poppler."""
+import coding
 import base64
 import json
 import os
@@ -142,6 +143,25 @@ def run(folder, files, mode, model, budget, question):
     finally:
         SLOT.release()
 
+def code_run(folder, repo, profile, prompt, model, targets):
+    state = {"status": "running", "steps": []}
+
+    def save(message):
+        state["steps"].append(message)
+        temp = folder / "status.tmp"
+        temp.write_text(json.dumps(state))
+        temp.replace(folder / "status.json")
+
+    try:
+        result = coding.execute(folder, repo, profile, prompt, model, targets, infer, save)
+        state.update(result, status="complete")
+        save("Ready for review")
+    except Exception as exc:
+        state.update(status="failed", result=str(exc))
+        save("Coding run stopped")
+    finally:
+        SLOT.release()
+
 class Web(BaseHTTPRequestHandler):
     def reply(self,status,data,typ="application/json"):
         body=json.dumps(data).encode() if typ=="application/json" else data
@@ -157,28 +177,49 @@ class Web(BaseHTTPRequestHandler):
         if not self.allowed(): return self.send_error(403)
         if self.path=="/":
             return self.reply(200,Path(__file__).with_name("index.html").read_bytes().replace(b"__TOKEN__",TOKEN.encode()).replace(b"__CHAT_PORT__",str(int(os.getenv("CHAT_PORT","3000"))).encode()),"text/html; charset=utf-8")
+        if self.path=="/coding-repos":
+            try: return self.reply(200,sorted(coding.profiles()))
+            except Exception as exc: return self.reply(400,{"error":str(exc)})
         if self.path=="/models":
             try: return self.reply(200,[m["id"] for m in model_api("/models")["data"]])
             except Exception: return self.reply(503,{"error":"Start Standby Chat to load the model list."})
         if self.path=="/history":
             return self.reply(200,sorted([p.name for p in ROOT.iterdir() if re.fullmatch("[0-9a-f]{20}",p.name)],key=lambda n:(ROOT/n).stat().st_mtime,reverse=True))
-        match=re.fullmatch(r"/runs/([0-9a-f]{20})/(status.json|result.ods|result.txt)",self.path)
+        match=re.fullmatch(r"/runs/([0-9a-f]{20})/(status\.json|result\.ods|result\.txt|change\.patch|tests\.txt)",self.path)
         if not match: return self.send_error(404)
         f=ROOT/match[1]/match[2]
         if not f.is_file(): return self.send_error(404)
         if f.name=="status.json":
             state=json.loads(f.read_bytes())
             if state["status"] in ("running","queued") and f.stat().st_mtime < STARTED:
-                state.update(status="interrupted",result="The service restarted. Resubmit the source PDFs to run again.")
+                state.update(status="interrupted",result="The service restarted. Check the recorded steps before submitting a new run.")
             return self.reply(200,state)
-        return self.reply(200,f.read_bytes(),{"status.json":"application/json; charset=utf-8","result.ods":"application/vnd.oasis.opendocument.spreadsheet","result.txt":"text/plain; charset=utf-8"}[match[2]])
+        return self.reply(200,f.read_bytes(),{"status.json":"application/json; charset=utf-8","change.patch":"text/plain; charset=utf-8","tests.txt":"text/plain; charset=utf-8","result.ods":"application/vnd.oasis.opendocument.spreadsheet","result.txt":"text/plain; charset=utf-8"}[match[2]])
     def do_POST(self):
-        if self.path!="/runs" or not self.allowed() or self.headers.get("X-Control-Key")!=TOKEN: return self.send_error(403)
+        if self.path not in ("/runs","/coding-runs") or not self.allowed() or self.headers.get("X-Control-Key")!=TOKEN: return self.send_error(403)
         if not SLOT.acquire(False): return self.reply(409,{"error":"A workflow is already running."})
         try:
             size=int(self.headers.get("Content-Length",0))
             if not 0<size<=32_000_000: raise ValueError("Maximum combined upload is 22 MB")
             data=json.loads(self.rfile.read(size))
+            if self.path=="/coding-runs":
+                repo = data["repo"]
+                profile = coding.profiles().get(repo)
+                prompt = data["prompt"].strip()
+                targets = data.get("targets", [])
+                if profile is None or not 1 <= len(prompt) <= 4000:
+                    raise ValueError("Select a configured repository and enter a prompt of up to 4000 characters")
+                if not isinstance(targets,list) or len(targets)>4:
+                    raise ValueError("Choose up to four target paths")
+                for target in targets: coding.safe_path(target)
+                model = data["model"]
+                if model not in [m["id"] for m in model_api("/models")["data"]]:
+                    raise ValueError("Select an available model")
+                folder=ROOT/secrets.token_hex(10)
+                folder.mkdir(mode=0o700)
+                (folder/"status.json").write_text(json.dumps({"status":"queued","steps":[]}))
+                threading.Thread(target=code_run,args=(folder,repo,profile,prompt,model,targets),daemon=True).start()
+                return self.reply(202,{"id":folder.name})
             mode=data["mode"]
             if mode not in ("brief","quotes") or not 1<=len(data["files"])<=8: raise ValueError("Choose 1–8 PDFs")
             budget=money(data["budget"]) if mode=="quotes" else None
