@@ -183,7 +183,7 @@ class Web(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed(): return self.send_error(403)
         if self.path=="/":
-            return self.reply(200,Path(__file__).with_name("index.html").read_bytes().replace(b"__TOKEN__",TOKEN.encode()).replace(b"__CHAT_PORT__",str(int(os.getenv("CHAT_PORT","3000"))).encode()),"text/html; charset=utf-8")
+            return self.reply(200,Path(__file__).with_name("index.html").read_bytes().replace(b"__TOKEN__",TOKEN.encode()).replace(b"__CHAT_PORT__",str(int(os.getenv("CHAT_PORT","3000"))).encode()).replace(b"__AVATAR_PORT__",str(int(os.getenv("AVATAR_PORT","8771"))).encode()),"text/html; charset=utf-8")
         if self.path=="/coding-repos":
             try: return self.reply(200,sorted(coding.profiles()))
             except Exception as exc: return self.reply(400,{"error":str(exc)})
