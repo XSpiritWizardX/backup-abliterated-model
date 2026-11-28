@@ -47,11 +47,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP"/llama-*.tar.gz -C "$RUNNER_TEMP"
           mkdir "$RUNNER_TEMP/models"
           ln "$PWD/Qwen3-0.6B-Q8_0.gguf" "$RUNNER_TEMP/models/"
-          ENGINE=docker XDG_DATA_HOME="$RUNNER_TEMP/state" bash start.sh "$RUNNER_TEMP/models" "$(find "$RUNNER_TEMP" -name llama-server -type f -print -quit)" > "$RUNNER_TEMP/start.log" 2>&1 &
-          for i in {1..120}; do curl -fsS localhost:3000/health && break; sleep 2; done
-          curl -fsS localhost:3000/health || { cat "$RUNNER_TEMP/start.log"; exit 1; }
-          curl -fsS localhost:8080/v1/models |jq -e '.data|length>0'
-          curl -fsS localhost:3000/ | grep -i 'html' > /dev/null
+          CHAT_PORT=17430 MODEL_PORT=17431 OFFICE_PORT=17432 ENGINE=docker XDG_DATA_HOME="$RUNNER_TEMP/state" bash start.sh "$RUNNER_TEMP/models" "$(find "$RUNNER_TEMP" -name llama-server -type f -print -quit)" > "$RUNNER_TEMP/start.log" 2>&1 &
+          launcher=$!
+          for i in {1..120}; do curl -fsS localhost:17430/health && break; kill -0 "$launcher" || { cat "$RUNNER_TEMP/start.log"; exit 1; }; sleep 2; done
+          curl -fsS localhost:17430/health || { cat "$RUNNER_TEMP/start.log"; exit 1; }
+          curl -fsS localhost:17431/v1/models |jq -e '.data|length>0'
+          curl -fsS localhost:17430/ | grep -i 'html' > /dev/null
           docker stop standby-chat
           sha256sum openwebui-linux-amd64.tar.gz README.md models.tsv office.py start.sh >> SHA256SUMS
           gh release create standby-chat-v1 --target "$GITHUB_SHA" --title 'Standby Chat and LibreOffice tools' --notes-file README.md *.gguf *.tar.gz README.md models.tsv office.py start.sh SHA256SUMS
