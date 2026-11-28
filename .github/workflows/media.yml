@@ -32,10 +32,11 @@ jobs:
           mkdir -p "$folder"
           bash media/speech.sh > "$RUNNER_TEMP/speech.log" 2>&1 &
           pid=$!
-          trap 'cat "$RUNNER_TEMP/speech.log"; kill "$pid" 2>/dev/null || true' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true; tail -85 "$RUNNER_TEMP/speech.log"' EXIT
           for i in {1..100}; do curl -fsS localhost:8766/v1/audio/voices && break; kill -0 "$pid"; sleep 2; done
           speech() { curl -fsS localhost:8766/v1/audio/speech -H 'Content-Type: application/json' -d "$1" -o "$2"; }
           speech '{"voice":"alloy","input":"The green apple is on the kitchen table. Today we will talk about a green apple.","response_format":"wav"}' "$folder/reference.wav"
+          speech '{"voice":"nova","input":"Welcome back, Dustin. We can talk through a project, look at a picture, or work on your next song."}' voice-preview.mp3
           echo 'The green apple is on the kitchen table. Today we will talk about a green apple.' > "$folder/transcript.txt"
           curl -fsS localhost:8766/v1/audio/transcriptions -F "file=@$folder/reference.wav" | tee /tmp/transcript | grep -i apple
           speech '{"voice":"personal","input":"Welcome to the studio. We have a new project today."}' /tmp/clone.mp3
@@ -56,4 +57,4 @@ jobs:
           jq -n --arg model "$model" --arg img "data:image/png;base64,$(base64 -w0 /tmp/red.png)" '{model:$model,temperature:0,max_tokens:40,messages:[{role:"user",content:[{type:"image_url",image_url:{url:$img}},{type:"text",text:"What color fills this picture?"}]}]}' > /tmp/question
           curl --fail-with-body -sS localhost:17435/v1/chat/completions -H 'Content-Type: application/json' -d @/tmp/question | tee /tmp/caption | jq -er '.choices[0].message.content' | grep -i red
       - name: Publish verified media kit
-        run: gh release create media-v1 --target "$GITHUB_SHA" --title 'Standby speech, personal voices and image descriptions' --notes-file media/README.md standby-media.tar.part* SHA256SUMS
+        run: gh release create media-v1 --target "$GITHUB_SHA" --title 'Standby speech, personal voices and image descriptions' --notes-file media/README.md standby-media.tar.part* SHA256SUMS voice-preview.mp3
