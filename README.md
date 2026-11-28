@@ -1,5 +1,7 @@
 # Local AI backups
 
+[Open the orchestration control center](control/README.md) to run local PDF research and vendor quote comparisons with OCR, source evidence, run history and downloadable results.
+
 [Add speech, personal voices and image descriptions](media/README.md) to the existing Standby Chat interface. The guide also shows how to save a reusable model personality.
 
 [Start Standby Chat with LibreOffice](standby/README.md) for a local browser GUI, six model choices across the releases, optional remote tools, and a Writer/Calc document folder.
