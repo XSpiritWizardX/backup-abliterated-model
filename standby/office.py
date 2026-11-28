@@ -121,4 +121,4 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, OSError, KeyError, zipfile.BadZipFile, ET.ParseError) as exc:
             self.reply(400,{"error": str(exc)})
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", int(os.getenv("OFFICE_PORT", "8765"))), Handler).serve_forever()
