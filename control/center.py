@@ -47,9 +47,16 @@ def pages(path):
     count=int(re.search(r"(?m)^Pages:\s+(\d+)",info).group(1))
     if not 1<=count<=20:
         raise ValueError("Choose PDFs with 1–20 pages each")
+    # Poppler emits a form feed after each page, including blank pages.
+    chunks = cmd(["pdftotext", "-layout", str(path), "-"]).split("\f")
+    if len(chunks) == count + 1 and not chunks[-1].strip():
+        chunks.pop()
     for n in range(1,count+1):
         args=["-f",str(n),"-l",str(n)]
-        text=cmd(["pdftotext",*args,"-layout",str(path),"-"]).strip()
+        if len(chunks) == count:
+            text = chunks[n-1].strip()
+        else:
+            text = cmd(["pdftotext", *args, "-layout", str(path), "-"]).strip()
         if not text:
             with tempfile.TemporaryDirectory() as folder:
                 out=str(Path(folder)/"page")
