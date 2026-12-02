@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christina · Standby Live</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#161520;color:#f8f1f4;font:16px system-ui}main{max-width:860px;margin:auto;padding:28px 16px;display:grid;gap:20px;grid-template-columns: minmax(210px,1fr) minmax(260px,1.35fr)}section{background:#242030;border:1px solid #42324b;border-radius:18px;padding:16px}h1{margin:4px 0}p{color:#d8c5d5}svg{width:100%;max-height:330px;display:block}#log{height:260px;overflow:auto;padding-right:8px}#log p{white-space:pre-wrap}label{display:block;margin:8px 0}button,input,select{font:inherit;margin:3px;padding:8px;color:inherit;background:#362a45;border:1px solid #a8809d;border-radius:7px}button:disabled{opacity:.45}input{width:min(100%,28rem)}.actions{display:flex;flex-wrap:wrap}.badge{font-size:.8rem;letter-spacing:.16em;color:#e5acd4}@media(max-width:630px){main{grid-template-columns:1fr}svg{max-height:230px}}
+</style>
+<main><section>
+<div class="badge">STANDBY · LOCAL</div>
+<h1>Christina</h1>
+<svg viewBox="0 0 300 330" role="img" aria-label="Anime scientist with auburn hair and a lab coat">
+<circle cx="150" cy="155" r="130" fill="#3b2a48"/><path d="M63 267C32 191 47 80 83 52c45-40 112-29 142 13 33 47 19 146 19 206z" fill="#74353b" stroke="#40212c" stroke-width="5"/>
+<path d="M40 322l17-52q13-29 67-34h55q48 7 68 34l14 52z" fill="#fdf4fa" stroke="#c5aec9" stroke-width="3"/><path d="M125 242h51l19 80h-91z" fill="#d8bcc4"/><path d="M146 249h12l7 69-14 7-11-7z" fill="#9f394e"/><path d="M125 222h51v22l-24 16-27-16z" fill="#edb8aa"/>
+<path d="M100 248l-18 38 27 5-6 30h30l-13-76m81 3 18 38-27 5 6 30h-30l13-76" fill="#ebe0ee" stroke="#b4a0b6" stroke-width="2"/>
+<path d="M89 104q5-48 62-48 58 0 63 48l-5 65q-5 57-58 67-52-10-58-56z" fill="#ffdace" stroke="#d49b92" stroke-width="3"/>
+<path d="M66 225q12-35 10-82c-1-66 18-104 68-107 49-7 89 19 94 74q6 51-9 113l-13 28q-2-19-15-31 13-20 11-86-18-13-40-53-10 29-42 56 9-20 12-44-14 29-46 43 7 60-3 107z" fill="#a94f4b" stroke="#713438" stroke-width="3"/>
+<path d="M90 95q9-44 55-53m48 10q35 17 39 56" fill="none" stroke="#ca7271" stroke-width="5" stroke-linecap="round"/>
+<path d="M106 142q15-9 31-4m29 0q14-6 29 1" stroke="#713d46" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path id="eyes" d="M104 155q12-7 33 0m28 0q16-8 33-1" stroke="#443045" stroke-width="3" stroke-linecap="round" fill="none"/>
+<g id="irises" fill="#536e9b"><ellipse cx="122" cy="159" rx="8" ry="9"/><ellipse cx="181" cy="159" rx="8" ry="9"/><g fill="#fff"><circle cx="124" cy="156" r="2.5"/><circle cx="183" cy="156" r="2.5"/></g></g>
+<path d="M151 164l-4 15 6 1" fill="none" stroke="#c58e89" stroke-width="2" stroke-linecap="round"/>
+<path id="closed" d="M139 200q14 5 24-3" fill="none" stroke="#7b394c" stroke-width="3" stroke-linecap="round"/>
+<ellipse id="mouth" cx="151" cy="200" rx="10" ry="1" fill="#74334c" visibility="hidden"/>
+</svg>
+<p id="status" role="status">Loading local models…</p></section>
+<section><label>Model <select id="model"></select></label><label>English voice <select id="voice"><option>shimmer</option><option>alloy</option><option>nova</option><option>echo</option><option>fable</option><option>onyx</option></select></label>
+<div id="log" role="log" aria-live="polite"></div>
+<form id="chat"><label for="text">Your message</label><input id="text" maxlength="3000" autocomplete="off"><div class="actions"><button id="send" type="submit" disabled>Send</button><button id="mic" type="button" disabled>Start mic</button><button id="stop" type="button" disabled>Stop reply</button></div></form></section></main>
+<script src="/avatar.js" defer></script></html>
