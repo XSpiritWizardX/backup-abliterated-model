@@ -9,6 +9,7 @@ import live
 class KurisuLiveTests(unittest.TestCase):
     def setUp(self):
         self.client = live.app.test_client()
+        self.client.environ_base["HTTP_HOST"] = f"127.0.0.1:{live.PORT}"
 
     def test_page_is_served(self):
         response = self.client.get("/")
