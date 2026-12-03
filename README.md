@@ -1,6 +1,6 @@
 # Local AI backups
 
-[Create a talking avatar](avatar/README.md) from a webcam snapshot or portrait and your recorded voice. The local renderer saves a downloadable MP4.
+[Create a talking avatar](avatar/README.md) from a webcam snapshot or portrait and your recorded voice. The local renderer saves a downloadable MP4. For live local conversation with the Kurisu-inspired avatar, see [Kurisu Live](avatar/live-README.md).
 
 [Open the orchestration control center](control/README.md) to run local PDF research and vendor quote comparisons with OCR, source evidence, run history and downloadable results.
 
