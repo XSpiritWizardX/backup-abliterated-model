@@ -40,7 +40,7 @@ def restrict_to_localhost():
     if request.remote_addr not in ("127.0.0.1", "::1") or request.host not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
         return jsonify(error="This companion is available only on this computer."), 403
     origin = request.headers.get("Origin")
-    if origin and not origin.startswith((f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")):
+    if origin and origin not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
         return jsonify(error="Cross-origin requests are not allowed."), 403
 
 
