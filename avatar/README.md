@@ -15,4 +15,8 @@ CPU mode runs without a GPU. For a CUDA-capable NVIDIA system with a compatible 
 
 After initial setup, processing uses local files. Videos are saved under ~/.local/share/standby-ai/avatar/videos; back up your avatar data folder and repo. XDG_DATA_HOME or STANDBY_AVATAR_HOME can override that folder. The virtual environment is machine-specific; keep the installed machine or its system backup for offline recovery. Use your own portrait and voice, or obtain the speaker's and subject's permission.
 
+## Live interactive Kurisu companion
+
+For turn-by-turn local conversation, use [Kurisu Live](live-README.md). It connects the existing local Qwen model, Whisper transcription and Kokoro speech service, with browser-side mouth animation synchronized to generated speech. It avoids running the slow SadTalker renderer for every reply.
+
 [Upstream model and license, including third-party notices](https://github.com/OpenTalker/SadTalker/blob/cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8/LICENSE)
