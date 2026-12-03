@@ -9,10 +9,9 @@ import live
 class KurisuLiveTests(unittest.TestCase):
     def setUp(self):
         self.client = live.app.test_client()
-        self.client.environ_base["HTTP_HOST"] = f"127.0.0.1:{live.PORT}"
 
     def test_page_is_served(self):
-        response = self.client.get("/")
+        response = self.client.get("/", base_url=f"http://127.0.0.1:{live.PORT}")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Kurisu Live", response.data)
 
@@ -22,7 +21,7 @@ class KurisuLiveTests(unittest.TestCase):
             {"data": [{"id": "qwen"}]},
             {"voices": [{"id": "nova"}, {"id": "fable"}]},
         ]
-        response = self.client.get("/api/status")
+        response = self.client.get("/api/status", base_url=f"http://127.0.0.1:{live.PORT}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, {
             "model": True, "speech": True, "voices": ["nova", "fable"]
@@ -33,7 +32,7 @@ class KurisuLiveTests(unittest.TestCase):
         local_json.return_value = {
             "choices": [{"message": {"content": "That is an interesting hypothesis."}}]
         }
-        response = self.client.post("/api/chat", json={
+        response = self.client.post("/api/chat", base_url=f"http://127.0.0.1:{live.PORT}", json={
             "messages": [{"role": "user", "content": "Explain time dilation."}]
         })
         self.assertEqual(response.status_code, 200)
@@ -47,6 +46,7 @@ class KurisuLiveTests(unittest.TestCase):
         local_request.return_value = (json.dumps({"text": "Hello Kurisu"}).encode(), "application/json")
         response = self.client.post(
             "/api/transcribe",
+            base_url=f"http://127.0.0.1:{live.PORT}",
             data={"audio": ( __import__("io").BytesIO(b"fake-audio"), "voice.webm", "audio/webm")},
             content_type="multipart/form-data",
         )
@@ -57,17 +57,17 @@ class KurisuLiveTests(unittest.TestCase):
     @patch("live.local_request")
     def test_speech_returns_local_wav(self, local_request):
         local_request.return_value = (b"RIFF-test-wav", "audio/wav")
-        response = self.client.post("/api/speak", json={"text": "Hello.", "voice": "nova"})
+        response = self.client.post("/api/speak", base_url=f"http://127.0.0.1:{live.PORT}", json={"text": "Hello.", "voice": "nova"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, b"RIFF-test-wav")
         self.assertEqual(response.mimetype, "audio/wav")
 
     def test_invalid_voice_is_rejected(self):
-        response = self.client.post("/api/speak", json={"text": "Hello.", "voice": "unknown"})
+        response = self.client.post("/api/speak", base_url=f"http://127.0.0.1:{live.PORT}", json={"text": "Hello.", "voice": "unknown"})
         self.assertEqual(response.status_code, 400)
 
     def test_nonlocal_host_is_rejected(self):
-        response = self.client.get("/", headers={"Host": "example.com"})
+        response = self.client.get("/", base_url=f"http://127.0.0.1:{live.PORT}", headers={"Host": "example.com"})
         self.assertEqual(response.status_code, 403)
 
 
