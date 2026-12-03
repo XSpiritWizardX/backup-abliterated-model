@@ -15,6 +15,12 @@ class KurisuLiveTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Kurisu Live", response.data)
 
+    def test_avatar_page_exposes_calibrated_animation_controls(self):
+        response = self.client.get("/", base_url=f"http://127.0.0.1:{live.PORT}")
+        page = response.get_data(as_text=True)
+        for feature in ("leftEye", "rightEye", "resetRig", "curious", "skeptical", "nextBlink"):
+            self.assertIn(feature, page)
+
     @patch("live.local_json")
     def test_status_reports_local_services(self, local_json):
         local_json.side_effect = [
